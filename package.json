@@ -1,0 +1,33 @@
+{
+  "name": "dipper",
+  "version": "1.0.0",
+  "description": "Open source meditation and neurofeedback app for the Muse 2 headband",
+  "license": "MIT",
+  "repository": "github:afgonczol/dipper",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/bluetooth.mjs && node tests/e2e/walkthrough.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "^6.0.0",
+    "@fontsource/alegreya-sans": "^6.0.0",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/web-bluetooth": "^0.0.22",
+    "fake-indexeddb": "^6.2.9",
+    "muse-js": "^3.3.0",
+    "rxjs": "^6.6.7",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
