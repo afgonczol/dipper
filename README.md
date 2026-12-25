@@ -23,7 +23,9 @@ No headband to hand? **Use a simulated one** runs everything on made-up signals.
 | iPhone and iPad | Safari has no Web Bluetooth. The [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) browser adds it |
 | Firefox, Safari on Mac | No Web Bluetooth |
 
-The app itself is one HTML file. To keep a copy that works offline on a computer, save the page as "HTML only", or build it yourself and take `dist/index.html`. The recorded voices load from this website when a guided session starts. Offline, your browser's voice reads instead. Phones need the `https://` address.
+After the first visit, the website also opens without a connection. To give it its own icon and window, choose **Install** in Chrome's or Edge's menu (**Add to Home screen** on Android). Each recorded voice is kept the first time you play it. For a guided session you haven't played before, your browser's voice reads instead when you're offline.
+
+The app itself is one HTML file, so on a computer you can also save the page as "HTML only", or build it yourself and take `dist/index.html`. A copy like that always loads the recorded voices from this website.
 
 Sessions stay in the browser you recorded them in, so the page and a saved copy each have their own journal. A backup from Settings moves sessions between them.
 
@@ -38,7 +40,7 @@ Sessions stay in the browser you recorded them in, so the page and a saved copy 
 - **Sound**: six soundscapes made in the browser as you listen, or your own audio files.
 - **Journal**: a full report for every session, streaks, a daily goal, trends, notes and mood.
 - **Lab**: live EEG, spectrum, bands, pulse, posture and electrode contact.
-- **Your data**: every session as CSV, the raw EEG, optical and motion signals too, and a backup file of all your sessions. Raw signals, your own audio and your own scripts aren't in the backup.
+- **Your data**: every session as CSV, the raw EEG, optical and motion signals too, and a backup file of all your sessions and the guided sessions you've written. Raw signals and your own audio aren't in the backup.
 
 ### What the official app has that this doesn't
 
@@ -82,6 +84,7 @@ Every push to `main` is tested, built and published to GitHub Pages. In a fork, 
 | `public/voice` | The recorded guided sessions, made by `tools/record.py` |
 | `src/store` | Sessions in IndexedDB, exports, backups, settings |
 | `src/ui` | Screens, charts and the river |
+| `public/sw.js` | Opens the website without a connection |
 
 ## Tests
 
@@ -94,6 +97,7 @@ npm run build && npm run e2e
 - **Spectra, band powers, restfulness and heart rate** are compared with [BrainFlow](https://github.com/brainflow-dev/brainflow)'s output. `tests/brainflow/make_reference.py` regenerates the reference.
 - **Bluetooth** runs the built app in Chrome against an emulated Muse 2: choosing it, subscribing, start-up commands, a dropped link and the reconnect. The emulator can't send notifications, so the sensor packets are handed to the page directly.
 - **Loudness** renders the whole audio chain and checks that each quarter of the score's range sounds clearly different from the next.
+- **Offline** visits the built app as a website, shuts the website down, and opens it again.
 - **Walkthrough** uses the built app from start to saved report, at computer and phone sizes.
 
 `npm run e2e` needs Playwright with Chromium: `npm install --no-save playwright && npx playwright install chromium`.

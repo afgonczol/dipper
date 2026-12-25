@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { readLog } from '../device/headband';
 import { NARRATORS } from '../guided/recordings';
 import { canSpeak } from '../guided/narrator';
+import { count } from '../session/summary';
 import { deleteAudio, listAudio, saveAudio, saveSession } from '../store/db';
 import { download, makeBackup, readBackup } from '../store/export';
 import { change, changePlan, settings } from '../store/settings';
@@ -96,11 +97,17 @@ function Backup() {
     if (!file) return;
     try {
       const incoming = readBackup(await file.text());
-      const have = new Set(records.value.map((r) => r.id));
-      const fresh = incoming.filter((r) => !have.has(r.id));
-      for (const record of fresh) await saveSession(record);
+      const missing = <T extends { id: string }>(theirs: T[], ours: T[]) => theirs.filter((t) => !ours.some((o) => o.id === t.id));
+      const sessions = missing(incoming.sessions, records.value);
+      const scripts = missing(incoming.scripts, settings.value.scripts);
+      for (const record of sessions) await saveSession(record);
       await reload();
-      setMessage(`Added ${fresh.length} ${fresh.length === 1 ? 'session' : 'sessions'}. ${incoming.length - fresh.length} were already here.`);
+      if (scripts.length) change({ scripts: [...settings.value.scripts, ...scripts] });
+      const known = incoming.sessions.length + incoming.scripts.length - sessions.length - scripts.length;
+      setMessage(
+        `Added ${count(sessions.length, 'session')}${scripts.length ? ` and ${count(scripts.length, 'script')}` : ''}.` +
+        (known ? ` ${known} ${known === 1 ? 'was' : 'were'} already here.` : ''),
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     }
@@ -108,13 +115,13 @@ function Backup() {
   return (
     <section>
       <h2>Your data</h2>
-      <p>Everything stays in this browser on this device. Dipper has no account, no server and no tracking. Clearing the browser's site data deletes it all, so back up your sessions. The backup leaves out raw signals and your own audio and scripts.</p>
+      <p>Everything stays in this browser on this device. Dipper has no account, no server and no tracking. Clearing the browser's site data deletes it all, so make a backup now and then. The backup holds your sessions and the guided sessions you've written. It leaves out raw signals and your own audio.</p>
       <label class="check">
         <input id="keep-raw" type="checkbox" checked={settings.value.keepRaw} onChange={(e) => change({ keepRaw: e.currentTarget.checked })} />
         <span>Keep the raw signals from each session, about 7 MB for every 20 minutes. You need them to export raw EEG.</span>
       </label>
       <div class="row">
-        <button class="solid" disabled={!records.value.length} onClick={() => download('dipper-backup.json', [makeBackup(records.value)], 'application/json')}>Back up sessions</button>
+        <button class="solid" disabled={!records.value.length && !settings.value.scripts.length} onClick={() => download('dipper-backup.json', [makeBackup(records.value, settings.value.scripts)], 'application/json')}>Back up</button>
         <label class="file solid">Restore a backup<input type="file" accept=".json,application/json" onChange={(e) => { void restore(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} /></label>
       </div>
       {message && <p class="notice" role="status">{message}</p>}

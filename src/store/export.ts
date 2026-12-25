@@ -1,6 +1,7 @@
 import { BAND_NAMES } from '../dsp/eeg';
 import { STREAMS, type RawChunk, type StreamName } from '../session/recorder';
 import type { SessionRecord } from '../session/types';
+import type { Script } from './settings';
 
 const cell = (v: number | null) => (v === null || Number.isNaN(v) ? '' : String(v));
 
@@ -45,13 +46,15 @@ export interface Backup {
   app: 'dipper';
   version: 1;
   sessions: SessionRecord[];
+  /** Missing from backups made before Dipper included them. */
+  scripts?: Script[];
 }
 
-export const makeBackup = (sessions: SessionRecord[]): string =>
+export const makeBackup = (sessions: SessionRecord[], scripts: Script[]): string =>
   // Raw recordings stay behind: they're large, and exported one by one as CSV.
-  JSON.stringify({ app: 'dipper', version: 1, sessions: sessions.map((s) => ({ ...s, hasRaw: false })) } satisfies Backup);
+  JSON.stringify({ app: 'dipper', version: 1, sessions: sessions.map((s) => ({ ...s, hasRaw: false })), scripts } satisfies Backup);
 
-export function readBackup(text: string): SessionRecord[] {
+export function readBackup(text: string): { sessions: SessionRecord[]; scripts: Script[] } {
   let parsed: Partial<Backup>;
   try {
     parsed = JSON.parse(text);
@@ -59,11 +62,13 @@ export function readBackup(text: string): SessionRecord[] {
     throw new Error("That file isn't a Dipper backup.");
   }
   if (parsed?.app !== 'dipper' || !Array.isArray(parsed.sessions)) throw new Error("That file isn't a Dipper backup.");
-  const sound = parsed.sessions.filter(
-    (s) => typeof s?.id === 'string' && typeof s.startedAt === 'number' && s.series?.score && s.summary && s.plan,
-  );
-  if (sound.length < parsed.sessions.length) throw new Error('That backup is damaged, so nothing was imported.');
-  return sound;
+  const { sessions, scripts = [] } = parsed;
+  const sound =
+    sessions.every((s) => typeof s?.id === 'string' && typeof s.startedAt === 'number' && s.series?.score && s.summary && s.plan) &&
+    Array.isArray(scripts) &&
+    scripts.every((s) => typeof s?.id === 'string' && typeof s.name === 'string' && typeof s.text === 'string');
+  if (!sound) throw new Error('That backup is damaged, so nothing was imported.');
+  return { sessions, scripts };
 }
 
 export function download(name: string, parts: string[], type: string): void {

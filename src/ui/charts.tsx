@@ -25,7 +25,8 @@ interface Props {
   /** Fixed range, or left out to fit the data. */
   range?: [number, number];
   ticks?: number[];
-  format?: (value: number) => string;
+  /** `digits` is how many decimals it takes to tell the ticks apart. */
+  format?: (value: number, digits: number) => string;
   /** Text for a position along the bottom. */
   label: (index: number) => string;
   /** Positions to label along the bottom. */
@@ -38,18 +39,24 @@ interface Props {
   dots?: boolean;
 }
 
-function niceTicks(lo: number, hi: number): number[] {
-  const raw = (hi - lo) / 3 || 1;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw)!;
-  const ticks: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) ticks.push(Number(v.toPrecision(6)));
+/** Round numbers between lo and hi: as few as possible, but at least three. */
+export function niceTicks(lo: number, hi: number): number[] {
+  const power = 10 ** Math.floor(Math.log10(hi - lo || 1));
+  let ticks: number[] = [];
+  for (const m of [5, 2, 1, 0.5, 0.2, 0.1]) {
+    const step = m * power;
+    ticks = [];
+    for (let n = Math.ceil(lo / step - 1e-6); n * step <= hi + step * 1e-6; n++) ticks.push(Number((n * step).toPrecision(6)));
+    if (ticks.length >= 3) break;
+  }
   return ticks;
 }
 
+/** Decimals needed to write every tick exactly, so no two labels look the same. */
+export const digitsFor = (ticks: number[]): number => Math.max(0, ...ticks.map((t) => String(t).split('.')[1]?.length ?? 0));
+
 export function Chart(props: Props) {
   const { title, lines, label, marks, zones = [], events = [], height = 170, dots } = props;
-  const format = props.format ?? ((v: number) => String(Math.round(v)));
   const [ref, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
 
@@ -61,6 +68,8 @@ export function Chart(props: Props) {
     [lo, hi] = [lo - room, hi + room];
   }
   const ticks = props.ticks ?? niceTicks(lo, hi);
+  const digits = digitsFor(ticks);
+  const format = (v: number) => (props.format ? props.format(v, digits) : v.toFixed(digits));
   const left = 40;
   const right = width - (zones.length ? 58 : dots ? 12 : 6);
   const top = events.length ? 24 : 8;

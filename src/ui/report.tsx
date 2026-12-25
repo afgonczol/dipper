@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { BAND_NAMES, type Band } from '../dsp/eeg';
 import { breathById, feedbackById } from '../session/protocols';
 import { STREAM_NAMES, type StreamName } from '../session/recorder';
+import { count } from '../session/summary';
 import type { SessionRecord } from '../session/types';
 import { deleteRaw, deleteSession, loadRaw } from '../store/db';
 import { download, fileStem, rawCsvParts, sessionCsv } from '../store/export';
@@ -13,12 +14,12 @@ import { go, records, updateRecord } from './state';
 export const BAND_COLORS: Record<Band, string> = {
   delta: 'var(--c1)', theta: 'var(--c2)', alpha: 'var(--c3)', beta: 'var(--c4)', gamma: 'var(--c5)',
 };
-const FEELINGS = ['Rough', 'Restless', 'Fine', 'Settled', 'Clear'];
+export const FEELINGS = ['Rough', 'Restless', 'Fine', 'Settled', 'Clear'];
 const EVENT_NAMES = { bird: 'bird', recovery: 'recovery', move: 'moved', lean: 'slumped', mark: 'your mark' };
 
 export const longDate = (time: number) =>
   new Date(time).toLocaleString(undefined, { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const minutes = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : `${Math.round(seconds / 60)} minutes`);
+const minutes = (seconds: number) => (seconds < 60 ? count(seconds, 'second') : count(Math.round(seconds / 60), 'minute'));
 
 function Figure({ name, value, unit, children }: { name: string; value: number | null; unit?: string; children?: ComponentChildren }) {
   if (value === null) return null;
@@ -46,7 +47,7 @@ function headline(r: SessionRecord): string {
       return s.match === null ? `${minutes(r.seconds)} of paced breathing` : `${Math.round(s.match)}% in time with the pacer`;
     case 'body': {
       const moves = r.events.filter((e) => e.kind === 'move').length;
-      return moves === 0 ? 'Not one fidget' : `Moved ${moves} ${moves === 1 ? 'time' : 'times'}`;
+      return moves === 0 ? 'Not one fidget' : `Moved ${count(moves, 'time')}`;
     }
     default:
       return `${minutes(r.seconds)} of ${r.title.toLowerCase()}`;

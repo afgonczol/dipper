@@ -165,6 +165,7 @@ async function healthy() {
   check(await until(async () => !/Reconnecting/.test(await page.locator('.session').textContent())), 'clears the warning');
   await page.waitForTimeout(4000);
   await page.mouse.move(200, 200);
+  await page.waitForTimeout(400); // The controls fade in before they can be pressed.
   await page.getByRole('button', { name: 'End' }).click();
   await page.waitForSelector('.report');
 

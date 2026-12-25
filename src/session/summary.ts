@@ -34,15 +34,15 @@ export function summarize(
 
   const hearts = present(series.heart);
   const hrv = variability(beats);
-  const count = (kind: SessionEvent['kind']) => events.filter((e) => e.kind === kind).length;
+  const times = (kind: SessionEvent['kind']) => events.filter((e) => e.kind === kind).length;
   return {
     score: average(series.score),
     calm: share('calm'),
     neutral: share('neutral'),
     active: share('active'),
     longestCalm,
-    birds: count('bird'),
-    recoveries: count('recovery'),
+    birds: times('bird'),
+    recoveries: times('recovery'),
     heart: average(series.heart),
     heartLow: hearts.length ? Math.min(...hearts) : null,
     rmssd: hrv?.rmssd ?? null,
@@ -54,6 +54,9 @@ export function summarize(
     bands,
   };
 }
+
+/** "1 minute", "2 minutes". */
+export const count = (n: number, thing: string): string => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 /** Local calendar day, so a session at 11pm counts for today. */
 export function dayKey(time: number): string {

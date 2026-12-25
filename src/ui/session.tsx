@@ -58,7 +58,14 @@ function Now({ session }: { session: SessionEngine }) {
   const live = session.live.value;
   const breath = session.pacer.value;
 
-  if (phase === 'paused') return <h1>Paused</h1>;
+  if (phase === 'paused') {
+    return (
+      <>
+        <h1>Paused</h1>
+        {session.notice.value && <p class="notice" role="status">{session.notice.value}</p>}
+      </>
+    );
+  }
   if (phase === 'calibrating') {
     return (
       <>
@@ -87,14 +94,22 @@ function Now({ session }: { session: SessionEngine }) {
   );
 }
 
+/** As long as `.controls` takes to appear in styles.css. */
+const FADE_IN_MS = 300;
+
 export function Session({ session }: { session: SessionEngine }) {
   const [awake, setAwake] = useState(true);
   const [mixer, setMixer] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The tap that brings the controls back mustn't also press the one it lands on. */
+  const waking = useRef(false);
+  const shownAt = useRef(-Infinity);
   const phase = session.phase.value;
   const { volume } = settings.value;
+  const resting = !awake && !mixer && phase !== 'paused';
   // Fade everything but the river once you've stopped touching the screen.
   const stir = () => {
+    if (resting) shownAt.current = performance.now();
     setAwake(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAwake(false), 7000);
@@ -104,12 +119,23 @@ export function Session({ session }: { session: SessionEngine }) {
     return () => clearTimeout(timer.current);
   }, []);
 
-  const busy = !awake && !mixer && phase !== 'paused';
   const { mode } = settings.value.plan;
   const lost = session.phase.value !== 'done' && !connected.value && headband.value === null && connectError.value;
 
   return (
-    <main class={`session ${busy ? 'resting' : ''}`} onPointerMove={stir} onPointerDown={stir} onKeyDown={stir}>
+    <main
+      class={`session ${resting ? 'resting' : ''}`} onPointerMove={stir} onKeyDown={stir}
+      onPointerDown={() => {
+        stir();
+        // A mouse moves before it clicks, so include controls that are still fading in.
+        waking.current = performance.now() - shownAt.current < FADE_IN_MS;
+      }}
+      onClickCapture={(e) => {
+        // Clicks from the keyboard have no detail. Focus already showed where those would land.
+        if (waking.current && e.detail) e.stopPropagation();
+        waking.current = false;
+      }}
+    >
       <River
         weather={() => {
           const live = session.live.value;
