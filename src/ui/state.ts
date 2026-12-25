@@ -6,7 +6,8 @@ import { Monitor, type Vitals } from '../device/monitor';
 import { MuseHeadband } from '../device/muse';
 import { SimulatedHeadband } from '../device/simulator';
 import { GUIDES, parseScript, type Guide } from '../guided/library';
-import { Narrator, browserSpeak } from '../guided/narrator';
+import { Narrator, browserSpeak, speakingTime, type Speak } from '../guided/narrator';
+import { recordingOf, type Recording } from '../guided/recordings';
 import { SessionEngine } from '../session/engine';
 import { habit } from '../session/summary';
 import { MODES, type Mode, type SessionRecord } from '../session/types';
@@ -157,13 +158,62 @@ export function prepare(): void {
   else void begin();
 }
 
+/** Fetches a recording, giving up on a slow connection so the session can start without it. */
+async function loadRecording(recording: Recording): Promise<AudioBuffer | null> {
+  try {
+    const response = await fetch(recording.url, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error(`${response.status}`);
+    return await sound.decode(await response.arrayBuffer());
+  } catch (error) {
+    log(`No recorded voice, using the browser's: ${error}`);
+    return null;
+  }
+}
+
+export const sampling = signal(false);
+let stopSample: (() => void) | null = null;
+
+/** Reads the first line of the first guide in the chosen voice, or stops doing so. */
+export async function sampleVoice(): Promise<void> {
+  if (sampling.value) {
+    stopSample?.();
+    sampling.value = false;
+    return;
+  }
+  sound.unlock();
+  sampling.value = true;
+  const [guide] = GUIDES;
+  const [{ text }] = parseScript(guide.text);
+  const done = () => (sampling.value = false);
+  const recording = recordingOf(guide, settings.value.narrator);
+  const speech = recording && (await loadRecording(recording));
+  if (!sampling.value) return;
+  if (speech) {
+    const { at, seconds } = recording!.clips.get(text)!;
+    stopSample = sound.say(speech, at, seconds, done);
+  } else {
+    stopSample = browserSpeak(() => settings.value.volume.voice, () => settings.value.speaker)(text, done);
+  }
+}
+
+/** True from the tap on Start until a guide's recording has loaded. */
+export const starting = signal(false);
+
 export async function begin(): Promise<void> {
+  if (starting.value) return;
   fitting.value = false;
   const { plan, baselines, keepRaw } = settings.value;
   const band = connected.value ? headband.value : null;
   const id = crypto.randomUUID();
   const guide = plan.mode === 'guided' ? guideById(plan.guide) : null;
   const own = plan.soundscape.startsWith('own:') ? await loadAudio(plan.soundscape).catch(() => undefined) : undefined;
+  const recording = guide && recordingOf(guide, settings.value.narrator);
+  let speech: AudioBuffer | null = null;
+  if (recording) {
+    starting.value = true;
+    speech = await loadRecording(recording);
+    starting.value = false;
+  }
   // Calibration sounds the way a score of 50 will, so there's something to compare with.
   sound.setIntensity(plan.mode === 'mind' ? 0.5 : 0.3);
   sound.play(plan.soundscape, own?.blob, plan.mode === 'mind');
@@ -193,11 +243,14 @@ export async function begin(): Promise<void> {
       : undefined,
   });
   if (guide) {
-    narrator = new Narrator(
-      parseScript(guide.text),
-      session.planned,
-      browserSpeak(() => settings.value.volume.voice, () => settings.value.speaker),
-    );
+    let speak: Speak = browserSpeak(() => settings.value.volume.voice, () => settings.value.speaker);
+    let timeFor = speakingTime;
+    if (recording && speech) {
+      const { clips } = recording;
+      speak = (text, done) => sound.say(speech, clips.get(text)!.at, clips.get(text)!.seconds, done);
+      timeFor = (text) => clips.get(text)!.seconds;
+    }
+    narrator = new Narrator(parseScript(guide.text), session.planned, speak, timeFor);
     stopLine = narrator.line.subscribe((line) => (spokenLine.value = line));
   }
   engine.value = session;

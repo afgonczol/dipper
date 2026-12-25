@@ -1,6 +1,9 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { GUIDES, parseScript } from '../src/guided/library';
-import { Narrator, speakingTime } from '../src/guided/narrator';
+import { Narrator, bestVoice, speakingTime } from '../src/guided/narrator';
+import manifest from '../src/guided/recordings.json';
 
 /** Reads a script on a fake clock, with a voice that talks at `pace` times normal length. */
 function read(text: string, minutes: number, pace = 1, silentVoice = false) {
@@ -59,6 +62,46 @@ describe('guided sessions', () => {
     narrator.pause();
     run(8);
     expect(said[1].text).toBe(said[0].text);
+  });
+
+  it('has an up-to-date recording of every line in every voice', () => {
+    const wanted = new Set<string>();
+    for (const guide of GUIDES) {
+      const lines = parseScript(guide.text);
+      // Fails after editing a script? Run tools/record.py again.
+      const words = createHash('sha256').update(JSON.stringify(lines.map((l) => l.text))).digest('hex').slice(0, 8);
+      expect(manifest.voices.length).toBeGreaterThan(0);
+      for (const { id } of manifest.voices) {
+        const made = (manifest.guides as unknown as Record<string, Record<string, { file: string; words: string; clips: number[][] }>>)[guide.id][id];
+        expect(made.words, `${guide.id} in ${id}`).toBe(words);
+        expect(made.clips, `${guide.id} in ${id}`).toHaveLength(lines.length);
+        made.clips.forEach(([at, seconds], i) => {
+          if (i) expect(at).toBeGreaterThan(made.clips[i - 1][0] + made.clips[i - 1][1]);
+          expect(seconds).toBeGreaterThan(0.4);
+        });
+        expect(existsSync(`public/${made.file}`), made.file).toBe(true);
+        wanted.add(made.file.replace('voice/', ''));
+      }
+    }
+    expect(readdirSync('public/voice').sort()).toEqual([...wanted].sort());
+  });
+
+  it('fits the recordings into the shortest suggested length', () => {
+    for (const guide of GUIDES) {
+      const lines = parseScript(guide.text);
+      for (const { id } of manifest.voices) {
+        const { clips } = (manifest.guides as unknown as Record<string, Record<string, { clips: number[][] }>>)[guide.id][id];
+        const talk = clips.reduce((sum, [, seconds]) => sum + seconds, 0);
+        expect(talk + lines.length * 1.2 + 11, `${guide.id} in ${id}`).toBeLessThan(guide.minutes * 60);
+      }
+    }
+  });
+
+  it('picks the best voice on the device, and never an online one unasked', () => {
+    const voice = (name: string, localService = true, lang = 'en-US') => ({ name, localService, lang }) as SpeechSynthesisVoice;
+    expect(bestVoice([voice('Fred'), voice('Zoe (Enhanced)'), voice('Ava (Premium)')])?.name).toBe('Ava (Premium)');
+    expect(bestVoice([voice('Fred'), voice('Microsoft Aria Online (Natural)', false)])).toBeUndefined();
+    expect(bestVoice([voice('Audrey (Premium)', true, 'fr-FR')])).toBeUndefined();
   });
 
   it('reads scripts people write themselves', () => {

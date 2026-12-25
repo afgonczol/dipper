@@ -7,7 +7,9 @@ export interface Settings {
   volume: { water: number; cues: number; voice: number };
   goalMinutes: number;
   keepRaw: boolean;
-  /** Name of the speechSynthesis voice, or empty for the browser's choice. */
+  /** Which recording reads the built-in sessions, or 'browser' for the browser's voice. */
+  narrator: string;
+  /** Name of the speechSynthesis voice, or empty for the best one on the device. */
   speaker: string;
   /** The latest calibration for each feedback signal. */
   baselines: Record<string, Baseline>;
@@ -29,6 +31,7 @@ export const DEFAULTS: Settings = {
   volume: { water: 0.7, cues: 0.7, voice: 0.9 },
   goalMinutes: 10,
   keepRaw: true,
+  narrator: 'heart',
   speaker: '',
   baselines: {},
   scripts: [],

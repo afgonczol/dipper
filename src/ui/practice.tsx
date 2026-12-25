@@ -7,7 +7,7 @@ import { listAudio } from '../store/db';
 import { changePlan, settings } from '../store/settings';
 import { ConnectPanel } from './headband';
 import { River } from './river';
-import { connected, guides, habits, needsBand, playPreview, prepare, preview, stopPreview } from './state';
+import { connected, guides, habits, needsBand, playPreview, prepare, preview, starting, stopPreview } from './state';
 
 const LENGTHS = [3, 5, 10, 15, 20, 30, 45];
 
@@ -166,8 +166,8 @@ export function Practice() {
               </>
             ) : (
               <>
-                <button class="primary start" onClick={prepare}>
-                  Start {plan.minutes} {plan.minutes === 1 ? 'minute' : 'minutes'}
+                <button class="primary start" onClick={prepare} disabled={starting.value}>
+                  {starting.value ? 'Loading the voice…' : `Start ${plan.minutes} ${plan.minutes === 1 ? 'minute' : 'minutes'}`}
                 </button>
                 {!connected.value && (
                   <details class="more">

@@ -5,6 +5,7 @@ import { SCAPES, bell, birdsong, breathTone, heartbeat, ownAudio, type Scape } f
 export interface Volumes {
   water: number;
   cues: number;
+  voice: number;
 }
 
 /**
@@ -20,6 +21,7 @@ export class Sound implements Voice {
   private ctx: AudioContext | null = null;
   private water!: GainNode;
   private cues!: GainNode;
+  private voice!: GainNode;
   private room!: AudioNode;
   private scape: Scape | null = null;
   private bus: GainNode | null = null;
@@ -30,7 +32,7 @@ export class Sound implements Voice {
   private level = 0.2;
   private scheduled = 0;
   private steppedAt = 0;
-  private volumes: Volumes = { water: 0.7, cues: 0.7 };
+  private volumes: Volumes = { water: 0.7, cues: 0.7, voice: 0.9 };
   private birdFreeAt = 0;
 
   /** Browsers only allow sound after a tap, so call this from a click handler. */
@@ -44,8 +46,10 @@ export class Sound implements Voice {
       limiter.connect(ctx.destination);
       this.water = ctx.createGain();
       this.cues = ctx.createGain();
+      this.voice = ctx.createGain();
       this.water.connect(limiter);
       this.cues.connect(limiter);
+      this.voice.connect(limiter);
       this.room = this.makeRoom(ctx, limiter);
       this.setVolumes(this.volumes);
     }
@@ -76,6 +80,7 @@ export class Sound implements Voice {
     // Squared, because loudness is heard roughly logarithmically.
     this.water.gain.setTargetAtTime(volumes.water ** 2, this.ctx.currentTime, 0.1);
     this.cues.gain.setTargetAtTime(volumes.cues ** 2, this.ctx.currentTime, 0.1);
+    this.voice.gain.setTargetAtTime(volumes.voice ** 2, this.ctx.currentTime, 0.1);
   }
 
   play(id: string, own?: Blob, asFeedback = false): void {
@@ -136,6 +141,28 @@ export class Sound implements Voice {
     const now = this.ctx.currentTime;
     this.bus.gain.cancelScheduledValues(now);
     this.bus.gain.setTargetAtTime(quiet ? 0 : 1, now, 0.4);
+  }
+
+  /** Turns a fetched audio file into something `say` can play. */
+  decode(file: ArrayBuffer): Promise<AudioBuffer> {
+    this.unlock();
+    return this.ctx!.decodeAudioData(file);
+  }
+
+  /** Plays one stretch of a recording. Returns a way to stop it early. */
+  say(recording: AudioBuffer, at: number, seconds: number, done: () => void): () => void {
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    const fade = ctx.createGain();
+    source.buffer = recording;
+    source.connect(fade).connect(this.voice);
+    source.onended = done;
+    source.start(0, at, seconds);
+    return () => {
+      source.onended = null;
+      fade.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      source.stop(ctx.currentTime + 0.3);
+    };
   }
 
   setIntensity(value: number): void {

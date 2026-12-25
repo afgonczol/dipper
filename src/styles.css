@@ -270,7 +270,7 @@ code { overflow-wrap: anywhere; }
   .hero { height: 430px; }
   .hello { bottom: 3%; }
   .band-status { gap: 9px; }
-  .volume { grid-template-columns: 1fr; gap: 0; justify-items: stretch; }
+  .volume { grid-template-columns: 1fr; gap: 0; justify-self: stretch; }
   .volume input { width: 100%; }
   .sessions a { grid-template-columns: minmax(0, 1fr) auto; }
   .sessions a span:nth-child(2) { grid-row: 2; }

@@ -146,7 +146,7 @@ If your mind is busy, let it talk. You don't have to listen to every word. [10]
 Imagine a stone at the bottom of a river. The water goes by above. The stone stays where it is. [12]
 Nothing to do. Nowhere to be. [14]
 Just this breath. And the next. [16]
-Rest now. [16]`,
+Let yourself rest now. [16]`,
   },
   {
     id: 'reset',

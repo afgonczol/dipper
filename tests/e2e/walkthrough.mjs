@@ -1,4 +1,5 @@
 /** Uses the built app the way a person would, with the simulated headband. */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { check, open, PAGE, saveAs, until } from './harness.mjs';
 
@@ -20,7 +21,8 @@ async function run(name, options, story) {
     check(false, `${name}: finishes`, error.message.split('\n')[0]);
     await shot('failed');
   }
-  check(errors.length === 0, `${name}: no page errors`, errors.join(' | '));
+  const real = errors.filter((e) => name !== 'offline' || !/ERR_FAILED/.test(e));
+  check(real.length === 0, `${name}: no page errors`, real.join(' | '));
   await app.browser.close();
 }
 
@@ -98,7 +100,25 @@ const breath = async (page, { shot, fits }) => {
   await shot('report', true);
 };
 
+/** Opened from disk, the page borrows recordings from the website. Serve this build's own instead. */
+const recordings = (page, answer) => page.route('https://*.github.io/dipper/voice/*', answer);
+
 const guided = async (page, { shot, fits }) => {
+  const asked = [];
+  await recordings(page, (route) => {
+    asked.push(route.request().url());
+    const file = new URL(`../../dist/voice/${route.request().url().split('/').pop()}`, import.meta.url);
+    return route.fulfill({ body: readFileSync(file), contentType: 'audio/mpeg', headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.addInitScript(() => {
+    window.played = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, offset, length) {
+      if (length) window.played.push([offset, length]);
+      return start.call(this, when, offset, length);
+    };
+  });
+  await page.reload();
   await page.getByRole('button', { name: /^Guided/ }).click();
   await fits('guided');
   await shot('choose', true);
@@ -106,6 +126,18 @@ const guided = async (page, { shot, fits }) => {
   const line = page.locator('.spoken');
   check(await until(async () => ((await line.textContent()) ?? '').length > 10, 10000), 'guided: shows the spoken line');
   await shot('line');
+  check(asked.length === 1 && /arrive-heart-\w+\.mp3$/.test(asked[0]), 'guided: loads the recorded voice', asked.join());
+  const played = await page.evaluate(() => window.played);
+  check(played.length === 1 && played[0][1] > 2, 'guided: plays the first line of it', JSON.stringify(played));
+  check(await until(async () => (await page.evaluate(() => window.played.length)) >= 2, 40000), 'guided: goes on to the next line');
+};
+
+const offline = async (page) => {
+  await recordings(page, (route) => route.abort());
+  await page.getByRole('button', { name: /^Guided/ }).click();
+  await page.locator('.start').click();
+  const line = page.locator('.spoken');
+  check(await until(async () => ((await line.textContent()) ?? '').length > 10, 10000), 'offline: guided sessions still run without the recordings');
 };
 
 const heartAndLab = async (page, { shot, fits }) => {
@@ -140,6 +172,7 @@ await Promise.all([
   }),
   run('breath', phone, breath),
   run('guided', phone, guided),
+  run('offline', {}, offline),
   run('heart', {}, heartAndLab),
   run('heart-phone', phone, heartAndLab),
 ]);

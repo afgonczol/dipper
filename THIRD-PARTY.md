@@ -8,6 +8,8 @@ The built app includes these. Each licence follows in full.
 | Weights of the default restfulness classifier in [BrainFlow](https://github.com/brainflow-dev/brainflow) | MIT |
 | [Alegreya](https://github.com/huertatipografica/Alegreya) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans) typefaces | SIL Open Font License 1.1 |
 
+The recordings in `public/voice` were made with the [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) speech model (Apache License 2.0). The model itself isn't included.
+
 ## Preact
 
 ```

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { readLog } from '../device/headband';
+import { NARRATORS } from '../guided/recordings';
 import { canSpeak } from '../guided/narrator';
 import { deleteAudio, listAudio, saveAudio, saveSession } from '../store/db';
 import { download, makeBackup, readBackup } from '../store/export';
 import { change, changePlan, settings } from '../store/settings';
 import { Volume } from './session';
-import { records, reload } from './state';
+import { records, reload, sampleVoice, sampling } from './state';
 
 const EXAMPLE = `Sit however is comfortable. [2]
 Listen to the water for a while. [10]
@@ -122,7 +123,7 @@ function Backup() {
 }
 
 export function Settings() {
-  const { volume, goalMinutes, speaker } = settings.value;
+  const { volume, goalMinutes, narrator, speaker } = settings.value;
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [copied, setCopied] = useState(false);
   const [shown, setShown] = useState('');
@@ -154,18 +155,26 @@ export function Settings() {
         <Volume name="Soundscape" value={volume.water} set={(water) => change({ volume: { ...volume, water } })} />
         <Volume name="Birds, bells and beats" value={volume.cues} set={(cues) => change({ volume: { ...volume, cues } })} />
         <Volume name="Guide's voice" value={volume.voice} set={(voice) => change({ volume: { ...volume, voice } })} />
+        <div class="inline">
+          <label for="narrator">Voice for the built-in guided sessions</label>
+          <select id="narrator" value={narrator} onChange={(e) => { if (sampling.value) void sampleVoice(); change({ narrator: e.currentTarget.value }); }}>
+            {NARRATORS.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+            <option value="browser">Your browser's voice</option>
+          </select>
+          <button class="link" onClick={() => void sampleVoice()}>{sampling.value ? 'Stop' : 'Hear it'}</button>
+        </div>
         {voices.length > 0 ? (
           <>
             <label class="inline">
-              Voice
+              Browser voice, for sessions you write
               <select id="voice" value={speaker} onChange={(e) => change({ speaker: e.currentTarget.value })}>
-                <option value="">Browser default</option>
+                <option value="">Best on this device</option>
                 {voices.map((v) => <option key={v.name} value={v.name}>{v.name}{v.localService ? '' : ' (online)'}</option>)}
               </select>
             </label>
             <p class="hint">Online voices send the words of the script to the browser's maker to be spoken. The others work offline.</p>
           </>
-        ) : <p class="hint">This browser has no built-in voices, so guided sessions show their words on screen instead.</p>}
+        ) : <p class="hint">This browser has no built-in voices, so sessions you write show their words on screen instead.</p>}
       </section>
       <OwnSounds />
       <Scripts />

@@ -23,7 +23,7 @@ No headband to hand? **Use a simulated one** runs everything on made-up signals.
 | iPhone and iPad | Safari has no Web Bluetooth. The [Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055) browser adds it |
 | Firefox, Safari on Mac | No Web Bluetooth |
 
-The whole app is one HTML file. To keep a copy that works offline on a computer, save the page as "HTML only", or build it yourself and take `dist/index.html`. Phones need the `https://` address.
+The app itself is one HTML file. To keep a copy that works offline on a computer, save the page as "HTML only", or build it yourself and take `dist/index.html`. The recorded voices load from this website when a guided session starts. Offline, your browser's voice reads instead. Phones need the `https://` address.
 
 Sessions stay in the browser you recorded them in, so the page and a saved copy each have their own journal. A backup from Settings moves sessions between them.
 
@@ -33,7 +33,7 @@ Sessions stay in the browser you recorded them in, so the page and a saved copy 
 - **Heart**: hear your own pulse as a drum, with heart rate and variability.
 - **Breath**: a visual and audible pacer with five rhythms, and a score for how closely your breathing kept time.
 - **Body**: the water reacts to movement.
-- **Guided**: eight written sessions, read aloud by your browser's voice. You can write your own.
+- **Guided**: eight sessions, recorded in a choice of three voices from the open source [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) speech model. You can write your own too, which your browser's voice reads.
 - **Timer**: silence with optional interval bells.
 - **Sound**: six soundscapes made in the browser as you listen, or your own audio files.
 - **Journal**: a full report for every session, streaks, a daily goal, trends, notes and mood.
@@ -67,7 +67,7 @@ The formulas are in [`src/session/protocols.ts`](src/session/protocols.ts) and [
 ```sh
 npm install
 npm run dev        # http://localhost:5173
-npm run build      # type-checks, then writes dist/index.html
+npm run build      # type-checks, then writes dist/
 ```
 
 Every push to `main` is tested, built and published to GitHub Pages. In a fork, first set **Settings > Pages > Source** to **GitHub Actions**.
@@ -79,6 +79,7 @@ Every push to `main` is tested, built and published to GitHub Pages. In a fork, 
 | `src/session` | Feedback signals, calibration, scoring, the session itself |
 | `src/audio` | Soundscapes, birds and bells, all synthesised |
 | `src/guided` | Guided scripts and the narrator |
+| `public/voice` | The recorded guided sessions, made by `tools/record.py` |
 | `src/store` | Sessions in IndexedDB, exports, backups, settings |
 | `src/ui` | Screens, charts and the river |
 

@@ -28,6 +28,8 @@ export class Narrator {
     private lines: Line[],
     private planned: number,
     private speak: Speak,
+    /** How long a line takes to say, in seconds. */
+    private timeFor: (text: string) => number = speakingTime,
   ) {}
 
   /** Call often, with the session clock in seconds. */
@@ -42,7 +44,7 @@ export class Narrator {
     const { text } = this.lines[this.next++];
     this.line.value = text;
     this.speaking = true;
-    this.giveUpAt = elapsed + speakingTime(text) * 2 + 4;
+    this.giveUpAt = elapsed + this.timeFor(text) * 2 + 4;
     this.ended = false;
     this.cancel = this.speak(text, () => (this.ended = true));
   }
@@ -50,7 +52,7 @@ export class Narrator {
   private restAfter(index: number, elapsed: number): number {
     const left = this.lines.slice(index);
     const weight = left.reduce((sum, l) => sum + l.rest, 0);
-    const talk = this.lines.slice(index + 1).reduce((sum, l) => sum + speakingTime(l.text), 0);
+    const talk = this.lines.slice(index + 1).reduce((sum, l) => sum + this.timeFor(l.text), 0);
     const quiet = this.planned - TAIL - elapsed - talk;
     return Math.max(1.2, weight ? (quiet * this.lines[index].rest) / weight : 0);
   }
@@ -74,6 +76,12 @@ export class Narrator {
 
 export const canSpeak = (): boolean => typeof speechSynthesis !== 'undefined';
 
+/** The best voice that runs on this device. Better ones say so in their names. */
+export function bestVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const local = voices.filter((v) => v.localService && v.lang.startsWith('en'));
+  return local.find((v) => /premium|natural|neural/i.test(v.name)) ?? local.find((v) => /enhanced|siri/i.test(v.name));
+}
+
 /** The voice built into the browser or phone. Nothing leaves the device for local voices. */
 export function browserSpeak(volume: () => number, voiceName: () => string): Speak {
   return (text, done) => {
@@ -82,7 +90,8 @@ export function browserSpeak(volume: () => number, voiceName: () => string): Spe
       return () => clearTimeout(timer);
     }
     const said = new SpeechSynthesisUtterance(text);
-    const voice = speechSynthesis.getVoices().find((v) => v.name === voiceName());
+    const voices = speechSynthesis.getVoices();
+    const voice = voices.find((v) => v.name === voiceName()) ?? bestVoice(voices);
     if (voice) {
       said.voice = voice;
       said.lang = voice.lang;
