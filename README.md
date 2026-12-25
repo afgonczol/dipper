@@ -72,7 +72,7 @@ npm run dev        # http://localhost:5173
 npm run build      # type-checks, then writes dist/
 ```
 
-Every push to `main` is tested, built and published to GitHub Pages. In a fork, first set **Settings > Pages > Source** to **GitHub Actions**.
+Every push to `main` is tested, built and published to GitHub Pages. Pull requests run the same tests, browser ones included. In a fork, first set **Settings > Pages > Source** to **GitHub Actions**.
 
 | Folder | What it does |
 | --- | --- |
