@@ -83,7 +83,10 @@ setInterval(() => {
   }
   const running = engine.value;
   if (!running) return;
+  const wasPaused = running.phase.value === 'paused';
   running.tick(now);
+  // The session pauses itself after the device has been asleep.
+  if (!wasPaused && running.phase.value === 'paused') quieten();
   if (running.phase.value === 'running') narrator?.tick(running.elapsed.value);
   if (running.phase.value === 'done') wrapUp();
 }, 250);
@@ -196,11 +199,12 @@ export async function sampleVoice(): Promise<void> {
   }
 }
 
-/** True from the tap on Start until a guide's recording has loaded. */
+/** True from the tap on Start until everything the session needs has loaded. */
 export const starting = signal(false);
 
 export async function begin(): Promise<void> {
-  if (starting.value) return;
+  if (starting.value || engine.value) return;
+  starting.value = true;
   fitting.value = false;
   const { plan, baselines, keepRaw } = settings.value;
   const band = connected.value ? headband.value : null;
@@ -208,12 +212,8 @@ export async function begin(): Promise<void> {
   const guide = plan.mode === 'guided' ? guideById(plan.guide) : null;
   const own = plan.soundscape.startsWith('own:') ? await loadAudio(plan.soundscape).catch(() => undefined) : undefined;
   const recording = guide && recordingOf(guide, settings.value.narrator);
-  let speech: AudioBuffer | null = null;
-  if (recording) {
-    starting.value = true;
-    speech = await loadRecording(recording);
-    starting.value = false;
-  }
+  const speech = recording ? await loadRecording(recording) : null;
+  starting.value = false;
   // Calibration sounds the way a score of 50 will, so there's something to compare with.
   sound.setIntensity(plan.mode === 'mind' ? 0.5 : 0.3);
   sound.play(plan.soundscape, own?.blob, plan.mode === 'mind');
@@ -256,10 +256,14 @@ export async function begin(): Promise<void> {
   engine.value = session;
 }
 
-export function pause(): void {
-  engine.value?.pause();
+function quieten(): void {
   narrator?.pause();
   sound.hush(true);
+}
+
+export function pause(): void {
+  engine.value?.pause();
+  quieten();
 }
 
 export function resume(): void {

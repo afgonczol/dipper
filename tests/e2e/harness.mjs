@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 export const PAGE = new URL('../../dist/index.html', import.meta.url).href;
@@ -28,6 +30,26 @@ export async function open(options = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   return { browser, context, page, errors };
+}
+
+/** Serves dist/ the way the website does. */
+export async function serve() {
+  const types = { html: 'text/html', js: 'text/javascript', mp3: 'audio/mpeg', png: 'image/png', webmanifest: 'application/manifest+json' };
+  const server = createServer(async (request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname.replace(/\/$/, '/index.html');
+    try {
+      const body = await readFile(new URL(`../../dist${path}`, import.meta.url));
+      response.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((ready) => server.listen(0, 'localhost', ready));
+  const stop = () => new Promise((done) => {
+    server.close(done);
+    server.closeAllConnections();
+  });
+  return { url: `http://localhost:${server.address().port}/`, stop };
 }
 
 export function check(condition, what, detail = '') {

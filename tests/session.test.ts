@@ -6,7 +6,7 @@ import { SessionEngine, type EngineOptions, type Voice } from '../src/session/en
 import { BREATHS, FEEDBACK, breathAt, breathPeriod } from '../src/session/protocols';
 import { RawRecorder, type RawChunk } from '../src/session/recorder';
 import { Scorer, type Baseline } from '../src/session/score';
-import { habit } from '../src/session/summary';
+import { count, habit } from '../src/session/summary';
 import type { Plan, SessionRecord } from '../src/session/types';
 import { deleteSession, loadRaw, saveRaw, saveSession, allSessions } from '../src/store/db';
 import { makeBackup, rawCsvParts, readBackup, sessionCsv } from '../src/store/export';
@@ -47,8 +47,10 @@ function rig(plan: Partial<Plan>, sim: SimulatorOptions | null, extra: Partial<E
       engine.tick(now);
     }
   };
+  /** Time passes, but nothing gets to run. */
+  const sleep = (seconds: number) => (now += seconds * 1000);
   const count = (sound: string) => heard.filter((h) => h === sound).length;
-  return { engine, headband, monitor, step, heard, count, intensity, saved, raw };
+  return { engine, headband, monitor, step, sleep, heard, count, intensity, saved, raw };
 }
 
 describe('a mind session', () => {
@@ -217,6 +219,31 @@ describe('other sessions', () => {
     expect(r.saved.at(-1)).toMatchObject({ seconds: 30, finished: false });
   });
 
+  it("waits instead of counting the time the device was asleep", () => {
+    const r = rig({ mode: 'timer', minutes: 45 }, null);
+    r.step(60);
+    r.sleep(3600);
+    r.step(1);
+    expect(r.engine.phase.value).toBe('paused');
+    expect(r.engine.notice.value).toMatch(/asleep for 60 minutes/);
+    expect(r.engine.elapsed.value).toBeCloseTo(60, 0);
+    r.engine.resume();
+    expect(r.engine.notice.value).toBeNull();
+    r.step(30);
+    r.engine.finish();
+    expect(r.saved.at(-1)).toMatchObject({ seconds: 90, finished: false });
+  });
+
+  it('still counts a hidden tab, which only gets to run once a minute', () => {
+    const r = rig({ mode: 'timer', minutes: 5 }, null);
+    r.step(1);
+    for (let i = 0; i < 5; i++) {
+      r.sleep(60);
+      r.step(0.25);
+    }
+    expect(r.saved.at(-1)).toMatchObject({ seconds: 300, finished: true });
+  });
+
   it('saves along the way', () => {
     const r = rig({ mode: 'timer', minutes: 5 }, null);
     r.step(40);
@@ -297,12 +324,22 @@ describe('storage and export', () => {
     expect(csv).toHaveLength(61);
     expect(new Set(csv.map((l) => l.split(',').length)).size).toBe(1);
 
-    expect(readBackup(makeBackup([record]))).toEqual([{ ...record, hasRaw: false }]);
+    const scripts = [{ id: 'mine', name: 'Mine', text: 'Sit. [2]' }];
+    expect(readBackup(makeBackup([record], scripts))).toEqual({ sessions: [{ ...record, hasRaw: false }], scripts });
+    const { scripts: _, ...older } = JSON.parse(makeBackup([record], []));
+    expect(readBackup(JSON.stringify(older)).scripts).toEqual([]);
     expect(() => readBackup('{"hello":1}')).toThrow(/isn't a Dipper backup/);
+    expect(() => readBackup(makeBackup([record], [{ id: 'mine' }] as never))).toThrow(/damaged/);
 
     await deleteSession(record.id);
     expect(await allSessions()).toEqual([]);
     expect(await loadRaw(record.id)).toEqual([]);
+  });
+});
+
+describe('wording', () => {
+  it('counts one of something as one', () => {
+    expect([0, 1, 2].map((n) => count(n, 'minute'))).toEqual(['0 minutes', '1 minute', '2 minutes']);
   });
 });
 

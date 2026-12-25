@@ -4,13 +4,14 @@ import type { SessionRecord } from '../session/types';
 import { settings } from '../store/settings';
 import { Chart } from './charts';
 import { Choice } from './practice';
+import { FEELINGS } from './report';
 import { habits, loaded, records, storageError } from './state';
 
-const TRENDS: { id: string; name: string; title: string; read: (r: SessionRecord) => number | null; format?: (v: number) => string }[] = [
-  { id: 'calm', name: 'Calm', title: 'Share of each Mind session spent calm', read: (r) => (r.plan.mode === 'mind' && r.plan.signal !== 'focus' ? r.summary.calm : null), format: (v) => `${Math.round(v)}%` },
+const TRENDS: { id: string; name: string; title: string; read: (r: SessionRecord) => number | null; format?: (v: number, digits: number) => string }[] = [
+  { id: 'calm', name: 'Calm', title: 'Share of each Mind session spent calm', read: (r) => (r.plan.mode === 'mind' && r.plan.signal !== 'focus' ? r.summary.calm : null), format: (v, digits) => `${v.toFixed(digits)}%` },
   { id: 'heart', name: 'Heart rate', title: 'Average heart rate, beats a minute', read: (r) => r.summary.heart },
   { id: 'hrv', name: 'Variability', title: 'Heart rate variability, RMSSD in ms', read: (r) => r.summary.rmssd },
-  { id: 'peak', name: 'Alpha peak', title: 'Alpha peak, Hz', read: (r) => r.summary.alphaPeak, format: (v) => v.toFixed(1) },
+  { id: 'peak', name: 'Alpha peak', title: 'Alpha peak, Hz', read: (r) => r.summary.alphaPeak, format: (v, digits) => v.toFixed(Math.max(1, digits)) },
   { id: 'still', name: 'Stillness', title: 'Average stillness', read: (r) => r.summary.stillness },
 ];
 
@@ -94,8 +95,9 @@ export function Journal() {
             <li key={r.id}>
               <a href={`#journal/${r.id}`}>
                 <b>{r.title}</b>
-                <span>{shortDate(r.startedAt)}, {Math.max(1, Math.round(r.seconds / 60))} min</span>
+                <span>{shortDate(r.startedAt)}, {Math.max(1, Math.round(r.seconds / 60))} min{r.feeling != null && `, ${FEELINGS[r.feeling].toLowerCase()}`}</span>
                 <span class="result">{r.source === 'simulated' ? 'simulated' : result(r)}</span>
+                {r.note?.trim() && <span class="note">{r.note}</span>}
               </a>
             </li>
           ))}

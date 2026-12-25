@@ -5,7 +5,7 @@ import type { Beat } from '../dsp/heart';
 import { breathAt, breathById, breathPeriod, feedbackById, type BreathMoment, type BreathPhase } from './protocols';
 import { RawRecorder, type RawChunk } from './recorder';
 import { Calibrator, Scorer, type Baseline, type Zone } from './score';
-import { summarize } from './summary';
+import { count, summarize } from './summary';
 import type { Plan, Series, SessionEvent, SessionRecord } from './types';
 
 /** The sounds a session can ask for. The real one is audio/sound.ts. */
@@ -51,6 +51,8 @@ export interface EngineOptions {
 export const CALIBRATION_SECONDS = 45;
 const SAVE_EVERY = 15;
 const RAW_EVERY = 10;
+/** Browsers slow a hidden tab to one tick a minute. Anything longer means the device was asleep. */
+const ASLEEP_SECONDS = 90;
 
 /**
  * Runs one session. Call tick() about four times a second with the time in
@@ -125,6 +127,13 @@ export class SessionEngine {
     const dt = this.last === null ? 0 : Math.max(0, (now - this.last) / 1000);
     this.last = now;
     if (this.phase.value === 'paused') return;
+    if (dt > ASLEEP_SECONDS) {
+      // Nobody was being guided or measured, so don't count it as practice.
+      this.pause();
+      const away = Math.round(dt / 60);
+      this.notice.value = `This device was asleep for ${count(away, 'minute')}, so the session waited for you.`;
+      return;
+    }
     if (this.phase.value === 'calibrating') this.calibrate(dt, now);
     else this.run(dt);
   }
@@ -313,12 +322,14 @@ export class SessionEngine {
     if (this.phase.value !== 'running' && this.phase.value !== 'calibrating') return;
     this.resumeTo = this.phase.value;
     this.phase.value = 'paused';
+    this.notice.value = null;
     this.options.voice.setIntensity(0);
   }
 
   resume(): void {
     if (this.phase.value !== 'paused') return;
     if (this.resumeTo === 'running') this.recorder.sync(this.elapsed.value);
+    this.notice.value = null;
     this.phase.value = this.resumeTo;
   }
 

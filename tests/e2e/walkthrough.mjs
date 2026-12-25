@@ -81,6 +81,9 @@ const mind = async (page, { shot, fits }) => {
 const breath = async (page, { shot, fits }) => {
   await fits('practice');
   await page.getByRole('button', { name: /^Breath/ }).click();
+  const start = await page.locator('.start').boundingBox();
+  check(start.y + start.height <= 844, 'breath: Start is on the first screen of a phone', JSON.stringify(start));
+  await shot('practice');
   await startMinute(page);
   const word = page.locator('.now h1');
   check(await until(async () => (await word.textContent()) === 'Breathe in'), 'breath: starts without a headband');
@@ -94,7 +97,14 @@ const breath = async (page, { shot, fits }) => {
   check((await left.textContent()) === before, 'breath: pausing stops the clock');
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.waitForTimeout(6000);
-  await page.getByRole('button', { name: 'End' }).click();
+  const end = await page.getByRole('button', { name: 'End' }).boundingBox();
+  const tapEnd = () => page.touchscreen.tap(end.x + end.width / 2, end.y + end.height / 2);
+  await page.waitForSelector('.session.resting');
+  await tapEnd();
+  check(await until(async () => (await page.locator('.session.resting').count()) === 0), 'breath: a tap brings back the faded controls');
+  check((await page.locator('.session').count()) === 1, "breath: that tap doesn't press the button under it");
+  await page.waitForTimeout(700);
+  await tapEnd();
   await page.waitForSelector('.report');
   await fits('report');
   await shot('report', true);

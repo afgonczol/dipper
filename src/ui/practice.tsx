@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { SCAPES } from '../audio/scapes';
 import { BREATHS, FEEDBACK, breathById, feedbackById } from '../session/protocols';
 import type { Difficulty } from '../session/score';
+import { count } from '../session/summary';
 import { MODES } from '../session/types';
 import { listAudio } from '../store/db';
 import { changePlan, settings } from '../store/settings';
@@ -41,7 +42,7 @@ function Today() {
   const today = Math.round(minutesToday);
   return (
     <p>
-      {today >= goal ? `${today} minutes today. That's your goal met.` : today ? `${today} of ${goal} minutes today.` : `Nothing yet today. Your goal is ${goal} minutes.`}
+      {today >= goal ? `${count(today, 'minute')} today. That's your goal met.` : today ? `${today} of ${count(goal, 'minute')} today.` : `Nothing yet today. Your goal is ${count(goal, 'minute')}.`}
       {streak > 1 && ` ${streak} days in a row.`}
     </p>
   );
@@ -79,6 +80,12 @@ export function Practice() {
         <section class="setup" aria-label={`${mode.name} settings`}>
           <h2>{mode.name}</h2>
           <p class="lede">{mode.about}</p>
+          {missing && (
+            <div class="needs">
+              <p>{mode.name} needs the headband. Turn it on, then connect.</p>
+              <ConnectPanel />
+            </div>
+          )}
 
           {plan.mode === 'guided' && (
             <fieldset class="guides">
@@ -158,26 +165,19 @@ export function Practice() {
             </details>
           )}
 
-          <div class="go">
-            {missing ? (
-              <>
-                <p>{mode.name} needs the headband. Turn it on, then connect.</p>
-                <ConnectPanel />
-              </>
-            ) : (
-              <>
-                <button class="primary start" onClick={prepare} disabled={starting.value}>
-                  {starting.value ? 'Loading the voice…' : `Start ${plan.minutes} ${plan.minutes === 1 ? 'minute' : 'minutes'}`}
-                </button>
-                {!connected.value && (
-                  <details class="more">
-                    <summary>Connect a headband to record this one</summary>
-                    <ConnectPanel />
-                  </details>
-                )}
-              </>
-            )}
-          </div>
+          {!missing && !connected.value && (
+            <details class="more">
+              <summary>Connect a headband to record this one</summary>
+              <ConnectPanel />
+            </details>
+          )}
+          {!missing && (
+            <div class="ready">
+              <button class="primary start" onClick={prepare} disabled={starting.value}>
+                {starting.value ? 'Getting ready…' : `Start ${count(plan.minutes, 'minute')}`}
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </main>

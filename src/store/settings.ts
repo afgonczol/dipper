@@ -2,6 +2,13 @@ import { effect, signal } from '@preact/signals';
 import type { Baseline } from '../session/score';
 import type { Plan } from '../session/types';
 
+/** A guided session someone wrote themselves. */
+export interface Script {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export interface Settings {
   plan: Plan;
   volume: { water: number; cues: number; voice: number };
@@ -13,7 +20,7 @@ export interface Settings {
   speaker: string;
   /** The latest calibration for each feedback signal. */
   baselines: Record<string, Baseline>;
-  scripts: { id: string; name: string; text: string }[];
+  scripts: Script[];
 }
 
 export const DEFAULTS: Settings = {
