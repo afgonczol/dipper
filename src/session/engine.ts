@@ -222,7 +222,7 @@ export class SessionEngine {
   private intensity(live: Live): number {
     switch (this.options.plan.mode) {
       case 'mind':
-        return live.score === null ? 0.35 : 1 - live.score / 100;
+        return live.score === null ? 0.5 : 1 - live.score / 100;
       case 'breath':
         return live.match === null ? 0.25 : 0.45 - 0.4 * (live.match / 100);
       case 'body':

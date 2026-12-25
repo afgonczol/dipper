@@ -63,7 +63,7 @@ function Now({ session }: { session: SessionEngine }) {
     return (
       <>
         <h1>Settle in</h1>
-        <p>Close your eyes and rest. Dipper is learning what your mind looks like today.</p>
+        <p>Close your eyes and let your mind wander as usual. This is how neutral sounds.</p>
         <progress max="1" value={session.calibration.value} aria-label="Calibration" />
         {session.notice.value && <p class="notice">{session.notice.value}</p>}
       </>

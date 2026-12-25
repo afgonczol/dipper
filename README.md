@@ -4,7 +4,7 @@ An open source meditation and neurofeedback app for the Muse 2 headband. Every f
 
 When your mind is busy, the river runs rough. As it settles, the water goes quiet, and a small round bird called a dipper lands on its stone and sings.
 
-> **Not yet tried on a real headband.** The Bluetooth code is tested against an emulated Muse 2 and checked against two established open source projects (see [Tests](#tests)). If yours won't connect, Settings has a connection log to copy into a bug report.
+> **Early days.** Dipper has been used with one real Muse 2 so far. The Bluetooth code is tested against an emulated Muse 2 and checked against two established open source projects (see [Tests](#tests)). If yours won't connect, Settings has a connection log to copy into a bug report.
 
 ## Use it
 
@@ -55,9 +55,10 @@ It's a heuristic. Nobody can read calm directly from four electrodes, and a rela
 
 1. Four times a second, each electrode's last two seconds are turned into a power spectrum, then into delta, theta, alpha, beta and gamma power. Moments with no contact, lost packets or a big jump, such as a blink, are left out.
 2. The **Calm** signal is log alpha, minus 0.6 of log beta, minus 0.4 of log gamma. The weights add up to zero, so overall signal strength cancels out.
-3. A 45-second calibration learns what's normal for each electrode today. Everything after that is measured against it.
+3. A 45-second calibration learns what's normal for each electrode today, while you let your mind wander as usual. Everything after that is measured against it. If you calibrate while already very calm, calm gets harder to reach.
 4. The result is smoothed and mapped to 0–100, where 50 is your calibration on medium difficulty. From 65 up counts as calm, and below 35 as active.
-5. A bird means at least eight seconds of steady calm. A recovery means you came back from active.
+5. The soundscape's loudness follows the score in even steps, from close to silent when you're calm to about 24 to 34 dB louder when you're busy.
+6. A bird means at least eight seconds of steady calm. A recovery means you came back from active.
 
 The formulas are in [`src/session/protocols.ts`](src/session/protocols.ts) and [`src/session/score.ts`](src/session/score.ts). They're short, and meant to be changed.
 
@@ -91,6 +92,7 @@ npm run build && npm run e2e
 - **Decoding** is compared with [muse-js](https://github.com/urish/muse-js) on the same packets.
 - **Spectra, band powers, restfulness and heart rate** are compared with [BrainFlow](https://github.com/brainflow-dev/brainflow)'s output. `tests/brainflow/make_reference.py` regenerates the reference.
 - **Bluetooth** runs the built app in Chrome against an emulated Muse 2: choosing it, subscribing, start-up commands, a dropped link and the reconnect. The emulator can't send notifications, so the sensor packets are handed to the page directly.
+- **Loudness** renders the whole audio chain and checks that each quarter of the score's range sounds clearly different from the next.
 - **Walkthrough** uses the built app from start to saved report, at computer and phone sizes.
 
 `npm run e2e` needs Playwright with Chromium: `npm install --no-save playwright && npx playwright install chromium`.

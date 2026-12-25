@@ -5,7 +5,7 @@ import { SimulatedHeadband, type SimulatorOptions } from '../src/device/simulato
 import { SessionEngine, type EngineOptions, type Voice } from '../src/session/engine';
 import { BREATHS, FEEDBACK, breathAt, breathPeriod } from '../src/session/protocols';
 import { RawRecorder, type RawChunk } from '../src/session/recorder';
-import type { Baseline } from '../src/session/score';
+import { Scorer, type Baseline } from '../src/session/score';
 import { habit } from '../src/session/summary';
 import type { Plan, SessionRecord } from '../src/session/types';
 import { deleteSession, loadRaw, saveRaw, saveSession, allSessions } from '../src/store/db';
@@ -87,6 +87,22 @@ describe('a mind session', () => {
     expect(record.summary.heart!).toBeGreaterThan(58);
     expect(record.summary.stillness!).toBeGreaterThan(80);
     expect(r.count('bell:end')).toBe(1);
+  });
+
+  it('moves out of neutral for a change half the size of the usual wander', () => {
+    const signal = { ...FEEDBACK[0], measure: (b: { alpha: number }) => b.alpha };
+    const baseline: Baseline = { signal: 'calm', at: 0, levels: [0, 1, 2, 3].map(() => ({ centre: 0, spread: 1 })) };
+    const settle = (alpha: number) => {
+      const scorer = new Scorer(signal, baseline, 'medium');
+      const bands = { delta: 1, theta: 1, alpha, beta: 1, gamma: 1 };
+      const frame = { channels: [0, 1, 2, 3].map(() => ({ contact: 'good' as const, bands })), relative: null };
+      let score = 0;
+      for (let i = 0; i < 40; i++) score = scorer.update(frame as never, 0.25).score!;
+      return score;
+    };
+    expect(settle(0)).toBeCloseTo(50, 6);
+    expect(settle(0.5)).toBeGreaterThan(70);
+    expect(settle(-0.5)).toBeLessThan(30);
   });
 
   it('scores resting-as-calibrated near the middle', () => {

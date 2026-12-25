@@ -7,7 +7,7 @@ import { listAudio } from '../store/db';
 import { changePlan, settings } from '../store/settings';
 import { ConnectPanel } from './headband';
 import { River } from './river';
-import { connected, guides, habits, needsBand, prepare } from './state';
+import { connected, guides, habits, needsBand, playPreview, prepare, preview, stopPreview } from './state';
 
 const LENGTHS = [3, 5, 10, 15, 20, 30, 45];
 
@@ -52,6 +52,7 @@ export function Practice() {
   const mode = MODES.find((m) => m.id === plan.mode)!;
   const [own, setOwn] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => void listAudio().then(setOwn, () => {}), []);
+  useEffect(() => stopPreview, []);
   const baseline = baselines[plan.signal];
   const missing = needsBand(plan.mode) && !connected.value;
 
@@ -122,9 +123,18 @@ export function Practice() {
           )}
 
           <Choice
-            legend="Sound" value={plan.soundscape} pick={(soundscape) => changePlan({ soundscape })}
+            legend="Sound" value={plan.soundscape} pick={(soundscape) => { stopPreview(); changePlan({ soundscape }); }}
             options={[...SCAPES.map((s) => ({ value: s.id, name: s.name })), ...own.map((o) => ({ value: o.id, name: o.name }))]}
           />
+          {plan.mode === 'mind' && plan.soundscape !== 'none' && (
+            <p class="hint" role="status">
+              {preview.value === null ? (
+                <button class="link" onClick={() => void playPreview()}>Hear it busy, then calm</button>
+              ) : (
+                <>{preview.value === 'busy' ? 'This is a busy mind…' : '…and this is a calm one.'} <button class="link" onClick={stopPreview}>Stop</button></>
+              )}
+            </p>
+          )}
           {volume.water === 0 && <p class="hint">Soundscape volume is at zero in Settings.</p>}
 
           {plan.mode === 'mind' && (

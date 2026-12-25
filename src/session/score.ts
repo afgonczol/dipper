@@ -45,9 +45,14 @@ export class Calibrator {
   }
 }
 
-const HARDER: Record<Difficulty, number> = { easy: -0.35, medium: 0, hard: 0.4 };
-const STEEPNESS = 1.25;
-const SMOOTH_SECONDS = 2.5;
+const HARDER: Record<Difficulty, number> = { easy: -0.2, medium: 0, hard: 0.23 };
+/**
+ * Levels are measured in one electrode's moment-to-moment spread, but the score
+ * uses the average of four, smoothed over time, which wanders only about half
+ * as far. Without a steep curve to make up for it, everything looks neutral.
+ */
+const STEEPNESS = 2.2;
+const SMOOTH_SECONDS = 1.8;
 const FORGET_SECONDS = 5;
 const FIRST_BIRD = 8;
 const NEXT_BIRD = 6;

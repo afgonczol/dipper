@@ -298,7 +298,7 @@ export function ownAudio(ctx: AudioContext, out: AudioNode, blob: Blob): Scape {
   return {
     set(level, at) {
       filter.frequency.setTargetAtTime(16000 * (450 / 16000) ** level, at, 0.4);
-      gain.gain.setTargetAtTime(mix(0.9, 0.4, level), at, 0.4);
+      gain.gain.setTargetAtTime(0.9 * 0.2 ** level, at, 0.4);
     },
     stop(at) {
       setTimeout(() => {

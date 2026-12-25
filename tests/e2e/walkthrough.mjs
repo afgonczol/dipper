@@ -32,6 +32,12 @@ const startMinute = async (page) => {
 
 /** Calibrate, practise, finish, read the report, export, back up, delete, restore. */
 const mind = async (page, { shot, fits }) => {
+  await page.getByRole('button', { name: 'Hear it busy, then calm' }).click();
+  check(await until(async () => (await page.getByText('This is a busy mind').count()) === 1), 'mind: previews the sound');
+  check(await until(async () => (await page.getByText('this is a calm one').count()) === 1, 9000), 'mind: goes on to the calm end');
+  await shot('preview');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  check((await page.getByRole('button', { name: 'Hear it busy, then calm' }).count()) === 1, 'mind: stops the preview');
   await page.getByRole('button', { name: 'Use a simulated one' }).click();
   await startMinute(page);
   await shot('fit');

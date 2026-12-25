@@ -120,8 +120,38 @@ document.addEventListener('visibilitychange', () => {
   if (engine.value && document.visibilityState === 'visible') void stayAwake();
 });
 
+/** Which end of the range is playing, while someone listens to it before a session. */
+export const preview = signal<'busy' | 'calm' | null>(null);
+let previewTimers: ReturnType<typeof setTimeout>[] = [];
+
+export function stopPreview(): void {
+  previewTimers.forEach(clearTimeout);
+  previewTimers = [];
+  if (preview.value) sound.stop(1);
+  preview.value = null;
+}
+
+/** Plays the chosen soundscape busy, then calm. Call it from a click handler. */
+export async function playPreview(): Promise<void> {
+  stopPreview();
+  sound.unlock();
+  const { soundscape } = settings.value.plan;
+  const own = soundscape.startsWith('own:') ? await loadAudio(soundscape).catch(() => undefined) : undefined;
+  preview.value = 'busy';
+  sound.setIntensity(0.95);
+  sound.play(soundscape, own?.blob, true);
+  previewTimers = [
+    setTimeout(() => {
+      preview.value = 'calm';
+      sound.setIntensity(0.05);
+    }, 7000),
+    setTimeout(stopPreview, 15000),
+  ];
+}
+
 /** First tap: check contact if there's a headband, otherwise begin. */
 export function prepare(): void {
+  stopPreview();
   sound.unlock();
   if (connected.value) fitting.value = true;
   else void begin();
@@ -134,8 +164,9 @@ export async function begin(): Promise<void> {
   const id = crypto.randomUUID();
   const guide = plan.mode === 'guided' ? guideById(plan.guide) : null;
   const own = plan.soundscape.startsWith('own:') ? await loadAudio(plan.soundscape).catch(() => undefined) : undefined;
-  sound.setIntensity(0.3);
-  sound.play(plan.soundscape, own?.blob);
+  // Calibration sounds the way a score of 50 will, so there's something to compare with.
+  sound.setIntensity(plan.mode === 'mind' ? 0.5 : 0.3);
+  sound.play(plan.soundscape, own?.blob, plan.mode === 'mind');
   void stayAwake();
   void navigator.storage?.persist?.();
 

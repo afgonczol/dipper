@@ -7,6 +7,14 @@ export interface Volumes {
   cues: number;
 }
 
+/**
+ * How much quieter a soundscape gets, on top of its own changes, between busy
+ * and calm. Even steps in decibels sound even to the ear, so each part of the
+ * score is as easy to hear as the rest.
+ */
+const FEEDBACK_DB = 14;
+const feedbackGain = (level: number): number => 10 ** ((3 - FEEDBACK_DB * (1 - level)) / 20);
+
 /** Owns the audio graph: one soundscape at a time, plus the cues on top. */
 export class Sound implements Voice {
   private ctx: AudioContext | null = null;
@@ -15,6 +23,8 @@ export class Sound implements Voice {
   private room!: AudioNode;
   private scape: Scape | null = null;
   private bus: GainNode | null = null;
+  /** Set while the soundscape's loudness is the feedback, rather than background. */
+  private feedback: GainNode | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private target = 0.2;
   private level = 0.2;
@@ -68,7 +78,7 @@ export class Sound implements Voice {
     this.cues.gain.setTargetAtTime(volumes.cues ** 2, this.ctx.currentTime, 0.1);
   }
 
-  play(id: string, own?: Blob): void {
+  play(id: string, own?: Blob, asFeedback = false): void {
     this.unlock();
     this.stop(1);
     const ctx = this.ctx!;
@@ -77,8 +87,15 @@ export class Sound implements Voice {
     bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 4);
     bus.connect(this.water);
     this.bus = bus;
-    this.scape = own ? ownAudio(ctx, bus, own) : (SCAPES.find((s) => s.id === id) ?? SCAPES[0]).build(ctx, bus);
     this.level = this.target;
+    let into = bus;
+    // Your own audio fades as you get busier, not the other way round, and handles that itself.
+    if (asFeedback && !own) {
+      into = this.feedback = ctx.createGain();
+      into.gain.value = feedbackGain(this.level);
+      into.connect(bus);
+    }
+    this.scape = own ? ownAudio(ctx, into, own) : (SCAPES.find((s) => s.id === id) ?? SCAPES[0]).build(ctx, into);
     this.scheduled = this.steppedAt = ctx.currentTime;
     this.scape.set(this.level, ctx.currentTime);
     this.timer = setInterval(() => this.step(), 200);
@@ -88,9 +105,10 @@ export class Sound implements Voice {
     const { ctx, scape } = this;
     if (!ctx || !scape) return;
     const now = ctx.currentTime;
-    this.level += (this.target - this.level) * (1 - Math.exp(-(now - this.steppedAt) / 1.2));
+    this.level += (this.target - this.level) * (1 - Math.exp(-(now - this.steppedAt) / 0.8));
     this.steppedAt = now;
     scape.set(this.level, now);
+    this.feedback?.gain.setTargetAtTime(feedbackGain(this.level), now, 0.3);
     // Stay well ahead: background tabs only get to run once a second.
     const ahead = now + 1.4;
     if (this.scheduled < now) this.scheduled = now;
@@ -109,7 +127,7 @@ export class Sound implements Voice {
     bus.gain.setTargetAtTime(0, now, fade / 4);
     this.scape.stop(now + fade + 0.1);
     setTimeout(() => bus.disconnect(), (fade + 2) * 1000);
-    this.scape = this.bus = null;
+    this.scape = this.bus = this.feedback = null;
   }
 
   /** Holds everything where it is, for pausing. */
