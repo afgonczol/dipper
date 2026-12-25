@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { keepOffline } from './offline';
 import { BandStatus } from './ui/headband';
 import { Journal } from './ui/journal';
 import { Lab } from './ui/lab';
@@ -49,3 +50,4 @@ function App() {
 }
 
 render(<App />, document.getElementById('app')!);
+keepOffline();
